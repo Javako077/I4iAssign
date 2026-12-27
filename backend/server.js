@@ -14,19 +14,27 @@ const PORT = process.env.PORT || 5000;
 function createApp({ autoConnectDb = true } = {}) {
   const app = express();
 
-  const allowedOrigins = (process.env.CLIENT_URL || 'http://localhost:5173')
+  const defaultOrigins = [
+    'http://localhost:5173',
+    'https://frontend-flame-eight-85.vercel.app',
+  ];
+  const envOrigins = (process.env.CLIENT_URL || '')
     .split(',')
-    .map((origin) => origin.trim())
+    .map((origin) => origin.trim().replace(/\/+$/, ''))
     .filter(Boolean);
+  const allowedOrigins = [...new Set([...envOrigins, ...defaultOrigins])];
 
   app.use(
     cors({
       origin(origin, callback) {
-        if (!origin || allowedOrigins.includes(origin)) {
+        const normalizedOrigin = origin ? origin.replace(/\/+$/, '') : '';
+        if (!origin || allowedOrigins.includes(normalizedOrigin)) {
           return callback(null, true);
         }
-        return callback(new Error('Origin not allowed by CORS'));
+        return callback(null, false);
       },
+      methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
+      allowedHeaders: ['Content-Type', 'Authorization'],
     })
   );
 
