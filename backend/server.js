@@ -11,7 +11,7 @@ const { notFoundHandler, errorHandler } = require('./middleware/errorMiddleware'
 
 const PORT = process.env.PORT || 5000;
 
-function createApp() {
+function createApp({ autoConnectDb = true } = {}) {
   const app = express();
 
   const allowedOrigins = (process.env.CLIENT_URL || 'http://localhost:5173')
@@ -39,7 +39,22 @@ function createApp() {
     next();
   });
 
-  app.get('/api/health', (req, res) => {
+  app.get('/', (req, res) => {
+    res.json({
+      status: 'ok',
+      message: 'AI Application Sorter API is running.',
+    });
+  });
+
+  app.get('/api/health', async (req, res) => {
+    if (autoConnectDb && mongoose.connection.readyState !== 1) {
+      try {
+        await connectDB();
+      } catch (err) {
+        console.error('[Health] DB connection error:', err.message);
+      }
+    }
+
     const dbReady = mongoose.connection.readyState === 1;
     res.status(dbReady ? 200 : 503).json({
       status: dbReady ? 'ok' : 'degraded',
@@ -49,6 +64,21 @@ function createApp() {
         process.env.GEMINI_API_KEY !== 'your_gemini_api_key_here',
     });
   });
+
+  // Ensure MongoDB is connected in serverless environments (e.g., Vercel)
+  if (autoConnectDb) {
+    app.use('/api/applications', async (req, res, next) => {
+      try {
+        await connectDB();
+        return next();
+      } catch (err) {
+        console.error('[DB] Connection failed:', err.message);
+        return res.status(503).json({
+          message: 'Database is currently unavailable. Please try again shortly.',
+        });
+      }
+    });
+  }
 
   app.use('/api/applications', applicationRoutes);
   app.use('/api/applications', aiRoutes);
@@ -60,10 +90,11 @@ function createApp() {
   return app;
 }
 
+const app = createApp({ autoConnectDb: true });
+
 async function startServer() {
   try {
     await connectDB();
-    const app = createApp();
 
     app.listen(PORT, () => {
       console.log(`Server running on http://localhost:${PORT}`);
@@ -84,4 +115,6 @@ if (require.main === module) {
   startServer();
 }
 
-module.exports = { createApp };
+// Default export must be a function/Express app for Vercel serverless runtime
+app.createApp = createApp;
+module.exports = app;

@@ -1,6 +1,12 @@
 const mongoose = require('mongoose');
 
+let cachedPromise = null;
+
 const connectDB = async () => {
+  if (mongoose.connection.readyState === 1) {
+    return mongoose.connection;
+  }
+
   const uri = process.env.MONGODB_URI;
 
   if (!uri) {
@@ -9,14 +15,23 @@ const connectDB = async () => {
     );
   }
 
-  mongoose.set('strictQuery', true);
+  if (!cachedPromise) {
+    mongoose.set('strictQuery', true);
+    cachedPromise = mongoose
+      .connect(uri, {
+        serverSelectionTimeoutMS: 8000,
+      })
+      .then((conn) => {
+        console.log(`MongoDB connected: ${conn.connection.host}`);
+        return conn;
+      })
+      .catch((err) => {
+        cachedPromise = null;
+        throw err;
+      });
+  }
 
-  const conn = await mongoose.connect(uri, {
-    serverSelectionTimeoutMS: 8000,
-  });
-
-  console.log(`MongoDB connected: ${conn.connection.host}`);
-  return conn;
+  return cachedPromise;
 };
 
 module.exports = connectDB;

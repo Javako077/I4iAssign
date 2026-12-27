@@ -412,7 +412,7 @@ describe('REST API endpoints (in-memory DB stub)', () => {
     Application.countDocuments = async (filter) =>
       store.filter((d) => matchesFilter(d, filter)).length;
 
-    const app = createApp();
+    const app = createApp({ autoConnectDb: false });
     server = http.createServer(app);
     await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
     const { port } = server.address();
