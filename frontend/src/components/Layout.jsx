@@ -9,8 +9,9 @@ import {
   Menu,
   X,
   ShieldCheck,
-  Sparkles,
 } from 'lucide-react';
+
+const LOGO_SRC = '/app-sorter-icon.png';
 
 const NAV_ITEMS = [
   {
@@ -56,22 +57,26 @@ function SidebarContent({ onNavigate }) {
   return (
     <div className="flex h-full flex-col bg-white border-r border-slate-200">
       {/* Brand */}
-      <div className="flex h-16 items-center gap-3 px-5 border-b border-slate-100">
-        <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-blue-600 text-white shadow-sm shadow-blue-600/20">
-          <Sparkles className="h-5 w-5" />
-        </div>
-        <div className="min-w-0">
-          <Link
-            to="/"
-            onClick={onNavigate}
-            className="text-sm font-bold tracking-tight text-slate-900 block leading-tight"
-          >
-            Application Sorter
-          </Link>
-          <span className="text-[11px] font-medium text-blue-600 block">
-            AI Recruitment Assistant
-          </span>
-        </div>
+      <div className="flex h-16 items-center gap-3 px-4 border-b border-slate-100">
+        <Link
+          to="/"
+          onClick={onNavigate}
+          className="flex items-center gap-2.5 min-w-0 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-100"
+        >
+          <img
+            src={LOGO_SRC}
+            alt="Application Sorter Logo"
+            className="h-10 w-10 shrink-0 rounded-xl border border-slate-100 bg-white object-contain p-0.5 shadow-sm"
+          />
+          <div className="min-w-0">
+            <span className="text-sm font-bold tracking-tight text-slate-900 block leading-tight truncate">
+              Application Sorter
+            </span>
+            <span className="text-[11px] font-medium text-blue-600 block truncate">
+              AI Recruitment Assistant
+            </span>
+          </div>
+        </Link>
       </div>
 
       {/* Navigation */}
@@ -104,18 +109,7 @@ function SidebarContent({ onNavigate }) {
         })}
       </nav>
 
-      {/* Responsible AI Note */}
-      <div className="p-4 border-t border-slate-100">
-        <div className="rounded-xl bg-slate-50 border border-slate-200/80 p-3.5">
-          <div className="flex items-center gap-2 text-xs font-semibold text-slate-800">
-            <ShieldCheck className="h-4 w-4 text-blue-600 shrink-0" />
-            Human-in-the-Loop
-          </div>
-          <p className="mt-1.5 text-[11px] leading-relaxed text-slate-500">
-            AI extracts facts and quotes evidence only. Every hiring decision is made manually by a reviewer.
-          </p>
-        </div>
-      </div>
+      
     </div>
   );
 }
@@ -165,9 +159,20 @@ export default function Layout({ children }) {
               <Menu className="h-5 w-5" />
             </button>
             <div className="min-w-0">
-              <p className="text-sm font-semibold text-slate-900 truncate lg:hidden">
-                AI Application Sorter
-              </p>
+              <Link
+                to="/"
+                className="lg:hidden flex items-center gap-2 min-w-0"
+                aria-label="Application Sorter Home"
+              >
+                <img
+                  src={LOGO_SRC}
+                  alt="Application Sorter Logo"
+                  className="h-8 w-8 shrink-0 rounded-lg border border-slate-100 bg-white object-contain p-0.5"
+                />
+                <span className="text-sm font-bold tracking-tight text-slate-900 truncate">
+                  Application Sorter
+                </span>
+              </Link>
               <p className="hidden lg:block text-xs font-medium text-slate-500">
                 Recruitment Review Workspace
               </p>
