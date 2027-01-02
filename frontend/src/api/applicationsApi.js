@@ -57,6 +57,11 @@ export async function matchJobRequirements(id, requirements) {
   return response.data;
 }
 
+export async function deleteApplication(id) {
+  const response = await api.delete(`/applications/${encodeURIComponent(id)}`);
+  return response.data;
+}
+
 export async function fetchHealth() {
   const response = await api.get('/health');
   return response.data;

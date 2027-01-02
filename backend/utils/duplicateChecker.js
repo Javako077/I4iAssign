@@ -1,7 +1,7 @@
 const EMAIL_REGEX = /[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/;
 const EXACT_EMAIL_REGEX = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/;
 
-const ALLOWED_DECISIONS = ['Take Forward', 'Ask First', 'Hold'];
+const ALLOWED_DECISIONS = ['Take Forward', 'Ask First', 'Hold', 'Reject'];
 const ALL_DECISION_FILTERS = ['Pending Review', ...ALLOWED_DECISIONS];
 const ALL_AI_STATUSES = ['Pending', 'Completed', 'Failed'];
 

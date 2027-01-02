@@ -100,7 +100,7 @@ const applicationSchema = new mongoose.Schema(
     ],
     reviewDecision: {
       type: String,
-      enum: ['Pending Review', 'Take Forward', 'Ask First', 'Hold'],
+      enum: ['Pending Review', 'Take Forward', 'Ask First', 'Hold', 'Reject'],
       default: 'Pending Review',
       index: true,
     },

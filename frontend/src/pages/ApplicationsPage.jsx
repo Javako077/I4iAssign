@@ -1,11 +1,17 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { Search, RefreshCw, AlertCircle, X } from 'lucide-react';
-import { fetchApplications, getApiErrorMessage } from '../api/applicationsApi';
+import {
+  fetchApplications,
+  deleteApplication,
+  getApiErrorMessage,
+} from '../api/applicationsApi';
 import ApplicationTable from '../components/ApplicationTable';
 import { LoadingSpinner } from '../components/LoadingSpinner';
+import { useToast } from '../context/ToastContext';
 
 export default function ApplicationsPage() {
+  const toast = useToast();
   const [searchParams, setSearchParams] = useSearchParams();
 
   const decisionParam = searchParams.get('decision') || 'all';
@@ -115,6 +121,16 @@ export default function ApplicationsPage() {
     pageSubtitle = 'Applications that still need a manual decision from a human reviewer.';
   }
 
+  const handleDelete = async (id) => {
+    try {
+      await deleteApplication(id);
+      toast.success('Application deleted successfully.');
+      await loadApplications();
+    } catch (err) {
+      toast.error(getApiErrorMessage(err, 'Could not delete application.'));
+    }
+  };
+
   return (
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
@@ -171,6 +187,7 @@ export default function ApplicationsPage() {
             <option value="Take Forward">Take Forward</option>
             <option value="Ask First">Ask First</option>
             <option value="Hold">Hold</option>
+            <option value="Reject">Reject</option>
           </select>
 
           <select
@@ -238,6 +255,7 @@ export default function ApplicationsPage() {
           applications={applications}
           hasFilters={hasFilters}
           onClearFilters={clearFilters}
+          onDelete={handleDelete}
         />
       )}
     </div>

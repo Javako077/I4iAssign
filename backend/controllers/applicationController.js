@@ -18,13 +18,14 @@ function escapeRegex(value) {
 }
 
 async function computeDashboardStats() {
-  const [total, waitingForReview, takeForward, askFirst, hold, duplicates, aiFailed] =
+  const [total, waitingForReview, takeForward, askFirst, hold, rejected, duplicates, aiFailed] =
     await Promise.all([
       Application.countDocuments({}),
       Application.countDocuments({ reviewDecision: 'Pending Review' }),
       Application.countDocuments({ reviewDecision: 'Take Forward' }),
       Application.countDocuments({ reviewDecision: 'Ask First' }),
       Application.countDocuments({ reviewDecision: 'Hold' }),
+      Application.countDocuments({ reviewDecision: 'Reject' }),
       Application.countDocuments({ isDuplicate: true }),
       Application.countDocuments({ aiAnalysisStatus: 'Failed' }),
     ]);
@@ -35,6 +36,7 @@ async function computeDashboardStats() {
     takeForward,
     askFirst,
     hold,
+    rejected,
     duplicates,
     aiFailed,
   };
@@ -226,8 +228,38 @@ async function getApplicationById(req, res, next) {
   }
 }
 
+/**
+ * DELETE /api/applications/:id
+ * Manually deletes an application and refreshes duplicate flags for matching emails.
+ */
+async function deleteApplication(req, res, next) {
+  try {
+    const { id } = req.params;
+    if (!isValidObjectId(id)) {
+      return res.status(400).json({ message: 'Invalid application ID.' });
+    }
+
+    const deleted = await Application.findByIdAndDelete(id);
+    if (!deleted) {
+      return res.status(404).json({ message: 'Application not found.' });
+    }
+
+    if (deleted.normalizedEmail) {
+      await refreshDuplicatesForEmail(Application, deleted.normalizedEmail);
+    }
+
+    return res.json({
+      message: 'Application deleted successfully.',
+      deletedId: deleted._id,
+    });
+  } catch (err) {
+    return next(err);
+  }
+}
+
 module.exports = {
   createApplication,
   getApplications,
   getApplicationById,
+  deleteApplication,
 };

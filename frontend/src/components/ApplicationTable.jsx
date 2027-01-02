@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   ChevronRight,
@@ -5,8 +6,10 @@ import {
   Calendar,
   FilePlus2,
   Inbox,
+  Trash2,
 } from 'lucide-react';
 import { DecisionBadge, DuplicateBadge, AiStatusBadge } from './Badges';
+import ConfirmDeleteModal from './ConfirmDeleteModal';
 
 function formatShortDate(dateValue) {
   if (!dateValue) return '—';
@@ -23,7 +26,26 @@ function getInitials(name) {
   return parts.map((p) => p[0]?.toUpperCase() || '').join('') || '?';
 }
 
-export default function ApplicationTable({ applications, hasFilters, onClearFilters }) {
+export default function ApplicationTable({
+  applications,
+  hasFilters,
+  onClearFilters,
+  onDelete,
+}) {
+  const [targetToDelete, setTargetToDelete] = useState(null);
+  const [deleting, setDeleting] = useState(false);
+
+  const handleConfirmDelete = async () => {
+    if (!targetToDelete || !onDelete) return;
+    setDeleting(true);
+    try {
+      await onDelete(targetToDelete._id);
+      setTargetToDelete(null);
+    } finally {
+      setDeleting(false);
+    }
+  };
+
   if (!applications || applications.length === 0) {
     return (
       <div className="rounded-xl border border-dashed border-slate-300 bg-white px-6 py-14 text-center">
@@ -155,13 +177,26 @@ export default function ApplicationTable({ applications, hasFilters, onClearFilt
                     </span>
                   </td>
                   <td className="px-5 py-4 align-top text-right whitespace-nowrap">
-                    <Link
-                      to={`/applications/${app._id}`}
-                      className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:border-blue-300 hover:bg-blue-50 hover:text-blue-700 transition-colors"
-                    >
-                      Review
-                      <ChevronRight className="h-3.5 w-3.5" />
-                    </Link>
+                    <div className="inline-flex items-center gap-1.5">
+                      <Link
+                        to={`/applications/${app._id}`}
+                        className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:border-blue-300 hover:bg-blue-50 hover:text-blue-700 transition-colors"
+                      >
+                        Review
+                        <ChevronRight className="h-3.5 w-3.5" />
+                      </Link>
+                      {onDelete && (
+                        <button
+                          type="button"
+                          onClick={() => setTargetToDelete(app)}
+                          className="inline-flex items-center justify-center rounded-lg border border-slate-200 bg-white p-1.5 text-slate-400 hover:border-rose-300 hover:bg-rose-50 hover:text-rose-600 transition-colors"
+                          title="Delete application"
+                          aria-label={`Delete ${displayName}`}
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      )}
+                    </div>
                   </td>
                 </tr>
               );
@@ -223,13 +258,38 @@ export default function ApplicationTable({ applications, hasFilters, onClearFilt
                 </div>
               )}
 
-              <p className="mt-2.5 text-[11px] text-slate-400">
-                Submitted {formatShortDate(app.createdAt)}
-              </p>
+              <div className="mt-2.5 flex items-center justify-between gap-2">
+                <p className="text-[11px] text-slate-400">
+                  Submitted {formatShortDate(app.createdAt)}
+                </p>
+                {onDelete && (
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.preventDefault();
+                      e.stopPropagation();
+                      setTargetToDelete(app);
+                    }}
+                    className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-white px-2 py-1 text-[11px] font-medium text-rose-600 hover:border-rose-300 hover:bg-rose-50 transition-colors"
+                    aria-label={`Delete ${displayName}`}
+                  >
+                    <Trash2 className="h-3 w-3" />
+                    Delete
+                  </button>
+                )}
+              </div>
             </Link>
           );
         })}
       </div>
+
+      <ConfirmDeleteModal
+        open={Boolean(targetToDelete)}
+        candidateName={targetToDelete?.candidateName || targetToDelete?.email}
+        deleting={deleting}
+        onCancel={() => setTargetToDelete(null)}
+        onConfirm={handleConfirmDelete}
+      />
     </div>
   );
 }

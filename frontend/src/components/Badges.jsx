@@ -23,6 +23,10 @@ export function DecisionBadge({ decision }) {
       cls: 'bg-slate-100 text-slate-700 border-slate-300',
       icon: PauseCircle,
     },
+    Reject: {
+      cls: 'bg-rose-50 text-rose-700 border-rose-200',
+      icon: XCircle,
+    },
     'Pending Review': {
       cls: 'bg-amber-50 text-amber-700 border-amber-200',
       icon: Clock,

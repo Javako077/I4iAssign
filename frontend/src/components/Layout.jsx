@@ -8,7 +8,6 @@ import {
   Copy,
   Menu,
   X,
-  ShieldCheck,
 } from 'lucide-react';
 
 const LOGO_SRC = '/app-sorter-icon.png';

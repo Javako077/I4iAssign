@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   Sparkles,
@@ -11,12 +11,15 @@ import {
   ArrowRight,
   RotateCcw,
   FileText,
+  Upload,
+  X,
 } from 'lucide-react';
 import {
   createApplication,
   retryApplicationAnalysis,
   getApiErrorMessage,
 } from '../api/applicationsApi';
+import { extractTextFromPdf } from '../utils/extractPdfText';
 import CandidateSummaryCard from '../components/CandidateSummaryCard';
 import { AiStatusBadge, DuplicateBadge } from '../components/Badges';
 import { useToast } from '../context/ToastContext';
@@ -70,13 +73,61 @@ Availability: Available immediately.`,
 
 export default function AddApplicationPage() {
   const toast = useToast();
+  const fileInputRef = useRef(null);
   const [originalText, setOriginalText] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [retrying, setRetrying] = useState(false);
+  const [importingPdf, setImportingPdf] = useState(false);
+  const [importedFile, setImportedFile] = useState(null); // { fileName, pageCount }
+  const [isDragging, setIsDragging] = useState(false);
   const [error, setError] = useState('');
   const [savedResult, setSavedResult] = useState(null); // { application, aiAvailable, message }
 
   const charCount = originalText.length;
+
+  const processPdfFile = async (file) => {
+    if (!file) return;
+    setError('');
+    setImportingPdf(true);
+
+    try {
+      const result = await extractTextFromPdf(file);
+      setOriginalText(result.text);
+      setImportedFile({ fileName: result.fileName, pageCount: result.pageCount });
+
+      if (result.wasTruncated) {
+        toast.warning(
+          `Imported "${result.fileName}" (truncated to 50,000 characters). Please review before submitting.`
+        );
+      } else {
+        toast.success(
+          `Imported ${result.pageCount} ${result.pageCount === 1 ? 'page' : 'pages'} from "${result.fileName}".`
+        );
+      }
+    } catch (err) {
+      const msg = err?.message || 'Could not extract text from this PDF file.';
+      setError(msg);
+      toast.error(msg);
+    } finally {
+      setImportingPdf(false);
+      if (fileInputRef.current) {
+        fileInputRef.current.value = '';
+      }
+    }
+  };
+
+  const handleFileChange = (e) => {
+    const file = e.target.files?.[0];
+    processPdfFile(file);
+  };
+
+  const handleDrop = (e) => {
+    e.preventDefault();
+    setIsDragging(false);
+    if (submitting || importingPdf) return;
+    const file = e.dataTransfer?.files?.[0];
+    processPdfFile(file);
+  };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -152,8 +203,12 @@ export default function AddApplicationPage() {
 
   const handleReset = () => {
     setOriginalText('');
+    setImportedFile(null);
     setSavedResult(null);
     setError('');
+    if (fileInputRef.current) {
+      fileInputRef.current.value = '';
+    }
   };
 
   return (
@@ -164,7 +219,7 @@ export default function AddApplicationPage() {
           Add Application
         </h1>
         <p className="mt-1 text-sm text-slate-500">
-          Paste the complete application text below. The original text is saved safely in MongoDB before AI extraction runs.
+          Paste the complete application text or import a PDF resume below. The original text is saved safely in MongoDB before AI extraction runs.
         </p>
       </div>
 
@@ -186,6 +241,7 @@ export default function AddApplicationPage() {
                   type="button"
                   onClick={() => {
                     setOriginalText(sample.text);
+                    setImportedFile(null);
                     setError('');
                   }}
                   className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:border-blue-300 hover:bg-blue-50 hover:text-blue-700 transition-colors"
@@ -194,6 +250,77 @@ export default function AddApplicationPage() {
                 </button>
               ))}
             </div>
+          </div>
+
+          {/* Import PDF Upload Zone */}
+          <div
+            onDragOver={(e) => {
+              e.preventDefault();
+              if (!submitting && !importingPdf) setIsDragging(true);
+            }}
+            onDragLeave={() => setIsDragging(false)}
+            onDrop={handleDrop}
+            className={`rounded-xl border-2 border-dashed p-4 transition-colors ${
+              isDragging
+                ? 'border-blue-500 bg-blue-50/70'
+                : 'border-slate-200 bg-slate-50/50 hover:border-blue-300'
+            }`}
+          >
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept=".pdf,application/pdf"
+              onChange={handleFileChange}
+              disabled={submitting || importingPdf}
+              className="hidden"
+              id="pdf-upload-input"
+            />
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="flex items-start gap-3 min-w-0">
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-blue-50 text-blue-600">
+                  {importingPdf ? (
+                    <Loader2 className="h-5 w-5 animate-spin" />
+                  ) : (
+                    <Upload className="h-5 w-5" />
+                  )}
+                </div>
+                <div className="min-w-0">
+                  <p className="text-sm font-semibold text-slate-800">
+                    {importingPdf ? 'Extracting text from PDF...' : 'Import Application / Resume PDF'}
+                  </p>
+                  <p className="text-xs text-slate-500 mt-0.5">
+                    Drag & drop a PDF here or click Import PDF (max 10 MB). Text is extracted locally in your browser so you can review it before submitting.
+                  </p>
+                </div>
+              </div>
+
+              <button
+                type="button"
+                disabled={submitting || importingPdf}
+                onClick={() => fileInputRef.current?.click()}
+                className="shrink-0 inline-flex items-center justify-center gap-2 rounded-lg border border-blue-200 bg-white px-3.5 py-2 text-xs font-semibold text-blue-700 hover:bg-blue-50 disabled:opacity-60 transition-colors"
+              >
+                <FileText className="h-4 w-4" />
+                Import PDF
+              </button>
+            </div>
+
+            {importedFile && (
+              <div className="mt-3 flex items-center justify-between gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-800">
+                <span className="truncate font-medium">
+                  Imported: <strong>{importedFile.fileName}</strong> ({importedFile.pageCount}{' '}
+                  {importedFile.pageCount === 1 ? 'page' : 'pages'})
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setImportedFile(null)}
+                  className="text-emerald-700 hover:text-emerald-900 shrink-0"
+                  aria-label="Dismiss imported file notice"
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              </div>
+            )}
           </div>
 
           <div>
@@ -251,9 +378,13 @@ export default function AddApplicationPage() {
               type="button"
               onClick={() => {
                 setOriginalText('');
+                setImportedFile(null);
                 setError('');
+                if (fileInputRef.current) {
+                  fileInputRef.current.value = '';
+                }
               }}
-              disabled={submitting || !originalText}
+              disabled={submitting || importingPdf || !originalText}
               className="inline-flex items-center justify-center gap-2 rounded-lg border border-slate-200 bg-white px-4 py-2.5 text-sm font-medium text-slate-600 hover:bg-slate-50 disabled:opacity-50 transition-colors"
             >
               Clear Text
@@ -261,7 +392,7 @@ export default function AddApplicationPage() {
 
             <button
               type="submit"
-              disabled={submitting || !originalText.trim()}
+              disabled={submitting || importingPdf || !originalText.trim()}
               className="inline-flex items-center justify-center gap-2 rounded-lg bg-blue-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-blue-700 disabled:opacity-60 transition-colors"
             >
               {submitting ? (

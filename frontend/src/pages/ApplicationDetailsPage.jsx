@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import {
   ArrowLeft,
   RefreshCw,
   CheckCircle2,
   HelpCircle,
   PauseCircle,
+  XCircle,
   AlertTriangle,
   Copy,
   FileText,
@@ -17,14 +18,17 @@ import {
   ArrowRight,
   ClipboardCheck,
   Clipboard,
+  Trash2,
 } from 'lucide-react';
 import {
   fetchApplicationById,
   updateApplicationDecision,
   retryApplicationAnalysis,
   matchJobRequirements,
+  deleteApplication,
   getApiErrorMessage,
 } from '../api/applicationsApi';
+import ConfirmDeleteModal from '../components/ConfirmDeleteModal';
 import {
   DecisionBadge,
   DuplicateBadge,
@@ -63,6 +67,13 @@ const DECISION_OPTIONS = [
     activeClass: 'border-slate-600 bg-slate-100 text-slate-900 ring-2 ring-slate-200',
     idleClass: 'border-slate-200 bg-white text-slate-700 hover:border-slate-400 hover:bg-slate-50',
   },
+  {
+    value: 'Reject',
+    description: 'Manually mark as not moving forward for this role',
+    icon: XCircle,
+    activeClass: 'border-rose-500 bg-rose-50 text-rose-800 ring-2 ring-rose-100',
+    idleClass: 'border-slate-200 bg-white text-slate-700 hover:border-rose-300 hover:bg-rose-50/50',
+  },
 ];
 
 function formatDateTime(value) {
@@ -78,6 +89,7 @@ function formatDateTime(value) {
 
 export default function ApplicationDetailsPage() {
   const { id } = useParams();
+  const navigate = useNavigate();
   const toast = useToast();
 
   const [application, setApplication] = useState(null);
@@ -87,6 +99,8 @@ export default function ApplicationDetailsPage() {
 
   const [decisionLoading, setDecisionLoading] = useState('');
   const [analyzing, setAnalyzing] = useState(false);
+  const [showDeleteModal, setShowDeleteModal] = useState(false);
+  const [deleting, setDeleting] = useState(false);
 
   const [requirementsText, setRequirementsText] = useState('');
   const [matching, setMatching] = useState(false);
@@ -185,6 +199,19 @@ export default function ApplicationDetailsPage() {
     }
   };
 
+  const handleDeleteApplication = async () => {
+    if (!application) return;
+    setDeleting(true);
+    try {
+      await deleteApplication(application._id);
+      toast.success('Application deleted successfully.');
+      navigate('/applications', { replace: true });
+    } catch (err) {
+      toast.error(getApiErrorMessage(err, 'Could not delete application.'));
+      setDeleting(false);
+    }
+  };
+
   const handleCopyOriginalText = async () => {
     if (!application?.originalText) return;
     try {
@@ -261,26 +288,38 @@ export default function ApplicationDetailsPage() {
           </div>
         </div>
 
-        <button
-          type="button"
-          onClick={handleRetryAnalysis}
-          disabled={analyzing}
-          className="shrink-0 inline-flex items-center justify-center gap-2 rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:border-blue-300 hover:bg-blue-50 hover:text-blue-700 disabled:opacity-60 transition-colors"
-        >
-          {analyzing ? (
-            <>
-              <Loader2 className="h-4 w-4 animate-spin" />
-              Analyzing...
-            </>
-          ) : (
-            <>
-              <RefreshCw className="h-4 w-4" />
-              {application.aiAnalysisStatus === 'Failed'
-                ? 'Retry AI Analysis'
-                : 'Re-run AI Analysis'}
-            </>
-          )}
-        </button>
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
+          <button
+            type="button"
+            onClick={handleRetryAnalysis}
+            disabled={analyzing || deleting}
+            className="inline-flex items-center justify-center gap-2 rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:border-blue-300 hover:bg-blue-50 hover:text-blue-700 disabled:opacity-60 transition-colors"
+          >
+            {analyzing ? (
+              <>
+                <Loader2 className="h-4 w-4 animate-spin" />
+                Analyzing...
+              </>
+            ) : (
+              <>
+                <RefreshCw className="h-4 w-4" />
+                {application.aiAnalysisStatus === 'Failed'
+                  ? 'Retry AI Analysis'
+                  : 'Re-run AI Analysis'}
+              </>
+            )}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setShowDeleteModal(true)}
+            disabled={analyzing || deleting}
+            className="inline-flex items-center justify-center gap-2 rounded-lg border border-rose-200 bg-white px-3.5 py-2 text-sm font-medium text-rose-600 hover:border-rose-300 hover:bg-rose-50 disabled:opacity-60 transition-colors"
+          >
+            <Trash2 className="h-4 w-4" />
+            Delete
+          </button>
+        </div>
       </div>
 
       {/* AI Failure Banner */}
@@ -364,7 +403,7 @@ export default function ApplicationDetailsPage() {
               Human Review Decision
             </h2>
             <p className="text-xs text-slate-500 mt-0.5">
-              Select the final decision manually. AI never shortlists, holds, or rejects applicants.
+              Select the final decision manually. AI never automatically shortlists, holds, or rejects applicants.
             </p>
           </div>
           {application.reviewedAt && (
@@ -374,7 +413,7 @@ export default function ApplicationDetailsPage() {
           )}
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
           {DECISION_OPTIONS.map((opt) => {
             const Icon = opt.icon;
             const isSelected = application.reviewDecision === opt.value;
@@ -567,6 +606,14 @@ export default function ApplicationDetailsPage() {
           {application.originalText}
         </pre>
       </div>
+
+      <ConfirmDeleteModal
+        open={showDeleteModal}
+        candidateName={application.candidateName || application.email}
+        deleting={deleting}
+        onCancel={() => setShowDeleteModal(false)}
+        onConfirm={handleDeleteApplication}
+      />
     </div>
   );
 }

@@ -9,7 +9,11 @@ import {
   ArrowRight,
   FilePlus2,
 } from 'lucide-react';
-import { fetchApplications, getApiErrorMessage } from '../api/applicationsApi';
+import {
+  fetchApplications,
+  deleteApplication,
+  getApiErrorMessage,
+} from '../api/applicationsApi';
 import StatsCards from '../components/StatsCards';
 import ApplicationTable from '../components/ApplicationTable';
 import { DashboardSkeleton } from '../components/LoadingSpinner';
@@ -21,6 +25,7 @@ const INITIAL_STATS = {
   takeForward: 0,
   askFirst: 0,
   hold: 0,
+  rejected: 0,
   duplicates: 0,
   aiFailed: 0,
 };
@@ -128,6 +133,16 @@ export default function DashboardPage() {
   const hasFilters = Boolean(
     search || decision !== 'all' || duplicate !== 'all' || aiStatus !== 'all'
   );
+
+  const handleDelete = async (id) => {
+    try {
+      await deleteApplication(id);
+      toast.success('Application deleted successfully.');
+      await loadData();
+    } catch (err) {
+      toast.error(getApiErrorMessage(err, 'Could not delete application.'));
+    }
+  };
 
   return (
     <div className="space-y-6">
@@ -266,6 +281,7 @@ export default function DashboardPage() {
                   <option value="Take Forward">Take Forward</option>
                   <option value="Ask First">Ask First</option>
                   <option value="Hold">Hold</option>
+                  <option value="Reject">Reject</option>
                 </select>
 
                 <select
@@ -330,6 +346,7 @@ export default function DashboardPage() {
             applications={applications}
             hasFilters={hasFilters}
             onClearFilters={handleClearFilters}
+            onDelete={handleDelete}
           />
         </>
       )}

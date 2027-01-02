@@ -328,7 +328,7 @@ describe('REST API endpoints (in-memory DB stub)', () => {
     process.env.GEMINI_API_KEY = 'test-key';
 
     // Save originals
-    for (const m of ['create', 'find', 'findById', 'findByIdAndUpdate', 'countDocuments']) {
+    for (const m of ['create', 'find', 'findById', 'findByIdAndUpdate', 'findByIdAndDelete', 'countDocuments']) {
       savedMethods[m] = Application[m];
     }
 
@@ -407,6 +407,13 @@ describe('REST API endpoints (in-memory DB stub)', () => {
         store[idx] = { ...store[idx], ...update, updatedAt: new Date() };
       }
       return Application.findById(id);
+    };
+
+    Application.findByIdAndDelete = async (id) => {
+      const idx = store.findIndex((d) => String(d._id) === String(id));
+      if (idx < 0) return null;
+      const [removed] = store.splice(idx, 1);
+      return removed;
     };
 
     Application.countDocuments = async (filter) =>
@@ -510,8 +517,19 @@ describe('REST API endpoints (in-memory DB stub)', () => {
     assert.equal(listData.stats.duplicates, 1);
     assert.equal(listData.stats.waitingForReview, 2);
 
-    // 4. Reject invalid decision ('Reject' is not allowed!)
+    // 4. Reject invalid decision ('AutoReject' is not allowed!)
     const badDecisionRes = await origFetch(
+      `${baseUrl}/applications/${firstData.application._id}/decision`,
+      {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ decision: 'AutoReject' }),
+      }
+    );
+    assert.equal(badDecisionRes.status, 400);
+
+    // 5. Save valid manual human decisions (including Reject)
+    const rejectDecisionRes = await origFetch(
       `${baseUrl}/applications/${firstData.application._id}/decision`,
       {
         method: 'PATCH',
@@ -519,9 +537,10 @@ describe('REST API endpoints (in-memory DB stub)', () => {
         body: JSON.stringify({ decision: 'Reject' }),
       }
     );
-    assert.equal(badDecisionRes.status, 400);
+    assert.equal(rejectDecisionRes.status, 200);
+    const rejectDecisionData = await rejectDecisionRes.json();
+    assert.equal(rejectDecisionData.application.reviewDecision, 'Reject');
 
-    // 5. Save valid human decision
     const goodDecisionRes = await origFetch(
       `${baseUrl}/applications/${firstData.application._id}/decision`,
       {
@@ -533,6 +552,28 @@ describe('REST API endpoints (in-memory DB stub)', () => {
     assert.equal(goodDecisionRes.status, 200);
     const goodDecisionData = await goodDecisionRes.json();
     assert.equal(goodDecisionData.application.reviewDecision, 'Take Forward');
+
+    // 6. Delete original application -> remaining duplicate should be promoted (isDuplicate: false)
+    const delRes = await origFetch(
+      `${baseUrl}/applications/${firstData.application._id}`,
+      { method: 'DELETE' }
+    );
+    assert.equal(delRes.status, 200);
+    const delData = await delRes.json();
+    assert.equal(String(delData.deletedId), String(firstData.application._id));
+
+    const afterDelRes = await origFetch(`${baseUrl}/applications`);
+    const afterDelData = await afterDelRes.json();
+    assert.equal(afterDelData.stats.total, 1);
+    assert.equal(afterDelData.stats.duplicates, 0);
+    assert.equal(afterDelData.applications[0].isDuplicate, false);
+
+    // 7. Deleting missing ID returns 404
+    const missingDelRes = await origFetch(
+      `${baseUrl}/applications/${firstData.application._id}`,
+      { method: 'DELETE' }
+    );
+    assert.equal(missingDelRes.status, 404);
   });
 
   it('still saves application when Gemini fails and allows retry + matching', async () => {

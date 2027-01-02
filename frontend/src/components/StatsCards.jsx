@@ -4,6 +4,7 @@ import {
   CheckCircle2,
   HelpCircle,
   PauseCircle,
+  XCircle,
   Copy,
 } from 'lucide-react';
 
@@ -49,6 +50,14 @@ const CARD_DEFS = [
     filterParams: { decision: 'Hold' },
   },
   {
+    key: 'rejected',
+    label: 'Rejected',
+    icon: XCircle,
+    iconBg: 'bg-rose-50 text-rose-600',
+    accent: 'hover:border-rose-300',
+    filterParams: { decision: 'Reject' },
+  },
+  {
     key: 'duplicates',
     label: 'Duplicates',
     icon: Copy,
@@ -60,7 +69,7 @@ const CARD_DEFS = [
 
 export default function StatsCards({ stats, onSelectFilter, activeFilterKey }) {
   return (
-    <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3.5 sm:gap-4">
+    <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-7 gap-3.5 sm:gap-4">
       {CARD_DEFS.map((card) => {
         const Icon = card.icon;
         const value = stats?.[card.key] ?? 0;
