@@ -221,6 +221,7 @@ Clear start date or notice period availability
   1. Extracting candidate contact details, skills, links, availability, and an objective two-line summary from pasted application text.
   2. Checking reviewer-supplied job requirements against the original application text and returning `Met` / `Not Found` / `Unclear` with verbatim supporting quotes.
 - **Zero-Cost Friendly Setup:** Gemini offers a free API tier via Google AI Studio, and MongoDB Atlas offers a free M0 cluster. No paid services are required.
+- **Development Assistance:** I used Antigravity AI as a coding assistant to help with code suggestions, debugging, and understanding implementation. I reviewed and tested the generated code and made changes based on the project requirements.
 
 ---
 
